@@ -3,6 +3,7 @@ import commerce from './index.ts';
 import { admin, isAdminPath } from './admin.ts';
 import { publicImage } from './admin-data.ts';
 import { submitSupport } from './support.ts';
+import { withR2Budget } from './r2-budget.ts';
 import type { Env } from './types.ts';
 
 type Context = Parameters<typeof handle>[2];
@@ -42,6 +43,7 @@ async function cacheStorefront(url: URL, request: Request, env: Env, context: Co
 
 export default {
   async fetch(request: Request, env: Env, context: Context) {
+    env = withR2Budget(env);
     const url = new URL(request.url);
     const path = url.pathname;
     if (path === '/contato/api/suporte') return submitSupport(request, env);
@@ -69,6 +71,6 @@ export default {
     headers.set('x-robots-tag','noindex, nofollow');
     return new Response(response.body,{status:response.status,headers});
   },
-  scheduled: commerce.scheduled,
-  queue: commerce.queue,
+  scheduled: (event: unknown, env: Env) => commerce.scheduled(event, withR2Budget(env)),
+  queue: (batch: Parameters<typeof commerce.queue>[0], env: Env) => commerce.queue(batch, withR2Budget(env)),
 };

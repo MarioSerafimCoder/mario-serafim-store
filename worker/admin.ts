@@ -3,6 +3,7 @@ import { couponsPage, saveCoupon } from './admin-coupons.ts';
 import { activity, customerHistory, customers, insights, reports, salesChart } from './admin-insights.ts';
 import { csv, orderColumns, orderFilters, orderRows, orderStatuses, productCategories, type OrderSummary } from './admin-orders.ts';
 import { accessConfigured, verifyAccess } from './access.ts';
+import { R2BudgetError } from './r2-budget.ts';
 import { AdminError, audit, findProduct, httpsUrl, imageMime, productAction, publicImage, saveProduct } from './admin-data.ts';
 import { approvedDeliveryPurchase } from './index.ts';
 import { deliveryConfigured, deliveryEnabled, dispatchDelivery, type Delivery } from './email-delivery.ts';
@@ -115,11 +116,15 @@ async function write(request: Request, env: Env, db: StoreDB, actor: string, pat
     }
     const product = await findProduct(db, sku);
     if (!product || product.status === 'archived' || product.version !== version) throw new AdminError('Salve esta versão no produto ativo antes de enviar o arquivo.', 409);
-    const key = 'private/' + sku + '/' + version + '/' + crypto.randomUUID();
     const bytes = await payload(request, 25 * 1024 * 1024);
     if (!validPrivateFile(filename, request.headers.get('content-type') ?? '', bytes)) throw new AdminError('O tipo do arquivo não corresponde à extensão permitida.');
-    const existing = await db.prepare('SELECT sku FROM fulfillment WHERE sku=? AND version=?').bind(sku,version).first();
-    if (existing) throw new AdminError('Já existe um arquivo para esta versão. Cadastre uma nova versão.', 409);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    const key = 'private/' + sku + '/' + version + '/' + Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+    const existing = await db.prepare('SELECT object_key,filename FROM fulfillment WHERE sku=? AND version=?').bind(sku,version).first<{object_key:string;filename:string}>();
+    if (existing) {
+      if (existing.object_key === key && existing.filename === filename) return result({ saved: true }, 200);
+      throw new AdminError('Já existe um arquivo para esta versão. Cadastre uma nova versão.', 409);
+    }
     await storage.put(key, bytes);
     try {
       await db.batch([db.prepare('INSERT INTO fulfillment(sku,version,object_key,filename) VALUES(?,?,?,?)').bind(sku,version,key,filename),
@@ -342,6 +347,7 @@ export async function admin(request: Request, env: Env, renderPreview: () => Pro
     return new Response(request.method==='HEAD' ? null : page(title,content,active,'/cdn-cgi/access/logout'),{headers:{...privacy,'content-type':'text/html; charset=utf-8'}});
   } catch (error) {
     if (error instanceof AdminError) return result({error:error.message},error.status);
+    if (error instanceof R2BudgetError) return result({error:error.message},503);
     console.error('Falha de processamento administrativo');
     return result({error:'Não foi possível concluir a operação. Tente novamente.'},503);
   }

@@ -22,6 +22,7 @@ test('checkout, confirmação e entrega com D1 e Mercado Pago simulados', async 
   db.exec(readFileSync(new URL('../migrations/0005_cart_checkout.sql', import.meta.url), 'utf8'));
   db.exec(readFileSync(new URL('../migrations/0006_commercial_identity.sql', import.meta.url), 'utf8'));
   db.exec(readFileSync(new URL('../migrations/0007_email_delivery.sql', import.meta.url), 'utf8'));
+  db.exec(readFileSync(new URL('../migrations/0008_r2_budget.sql', import.meta.url), 'utf8'));
   db.prepare('INSERT INTO fulfillment VALUES (?, ?, ?, ?, 1)').run('REAL-1', '1', 'versioned/file.zip', 'produto.zip');
   const queued = [];
   const env = {
@@ -238,6 +239,7 @@ test('carrinho valida todos os itens, cria uma única order e entrega cada arqui
   db.exec(readFileSync(new URL('../migrations/0005_cart_checkout.sql', import.meta.url), 'utf8'));
   db.exec(readFileSync(new URL('../migrations/0006_commercial_identity.sql', import.meta.url), 'utf8'));
   db.exec(readFileSync(new URL('../migrations/0007_email_delivery.sql', import.meta.url), 'utf8'));
+  db.exec(readFileSync(new URL('../migrations/0008_r2_budget.sql', import.meta.url), 'utf8'));
   db.prepare('INSERT INTO fulfillment VALUES (?, ?, ?, ?, 1)').run(product.sku, product.version, 'real-1.zip', 'real-1.zip');
   db.prepare('INSERT INTO fulfillment VALUES (?, ?, ?, ?, 1)').run(productTwo.sku, productTwo.version, 'real-2.zip', 'real-2.zip');
   const env = {

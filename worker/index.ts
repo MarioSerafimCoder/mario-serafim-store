@@ -3,6 +3,7 @@ import type { CartLine, CheckoutCart, Env, Order, Product } from './types.ts';
 import { couponDiscount, couponPattern, eligibleCoupon, minimumCharged } from './coupons.ts';
 import { catalogOffer } from './catalog.ts';
 import { blockDelivery, deliveryAddress, deliveryConfigured, deliveryEnabled, dispatchDelivery, registerDelivery, safeFilename, sendDelivery } from './email-delivery.ts';
+import { R2BudgetError } from './r2-budget.ts';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const skuPattern = /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
@@ -616,6 +617,7 @@ export default {
     try {
       return await handle(request, env);
     } catch (failure) {
+      if (failure instanceof R2BudgetError) return error(failure.message, 503);
       const message = failure instanceof Error && /^Mercado Pago HTTP \d{3}$/.test(failure.message)
         ? failure.message : 'Falha de processamento do checkout';
       console.error(message);
